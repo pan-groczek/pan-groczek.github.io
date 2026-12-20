@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Count characters, words, lines, and X/Twitter post length.">
+  <title>X Post Counter · pan-groczek</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f6f3;
+      --fg: #1a1916;
+      --muted: #6b675f;
+      --line: #e4e0d8;
+      --card: #fffefb;
+      --accent: #1f4d3a;
+      --accent-soft: #e7f0ea;
+      --warn: #9a3412;
+      --warn-soft: #ffedd5;
+      --danger: #9f1239;
+      --danger-soft: #ffe4e6;
+      --focus: #1f4d3a;
+      --radius: 12px;
+      --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #121311;
+        --fg: #eceae4;
+        --muted: #9b978e;
+        --line: #2a2c28;
+        --card: #191b18;
+        --accent: #9dccb0;
+        --accent-soft: #1c2a22;
+        --warn: #fdba74;
+        --warn-soft: #3b2416;
+        --danger: #fda4af;
+        --danger-soft: #3f1d24;
+        --focus: #9dccb0;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: var(--sans);
+      line-height: 1.5;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    a { color: inherit; text-underline-offset: 0.18em; }
+    a:hover { color: var(--accent); }
+
+    :focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .wrap {
+      width: min(44rem, calc(100% - 2rem));
+      margin: 0 auto;
+    }
+
+    header, footer { padding: 1.25rem 0; }
+    header { border-bottom: 1px solid var(--line); }
+    footer {
+      margin-top: auto;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .bar {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .back {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.92rem;
+    }
+
+    .back:hover { text-decoration: underline; }
+
+    main { padding: 2rem 0 3rem; }
+
+    h1 {
+      margin: 0 0 0.35rem;
+      font-size: clamp(1.6rem, 4vw, 2.1rem);
+      letter-spacing: -0.04em;
+    }
+
+    .lede {
+      margin: 0 0 1.4rem;
+      color: var(--muted);
+    }
+
+    label {
+      display: block;
+      margin-bottom: 0.45rem;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 14rem;
+      resize: vertical;
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--fg);
+      border-radius: var(--radius);
+      padding: 0.9rem 1rem;
+      font: inherit;
+      line-height: 1.55;
+    }
+
+    .actions {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin: 0.8rem 0 1.3rem;
+    }
+
+    button {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--fg);
+      border-radius: 999px;
+      padding: 0.45rem 0.9rem;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: transparent;
+      color: var(--bg);
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.6rem;
+      margin-bottom: 1rem;
+    }
+
+    .stat, .limit {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 0.8rem 0.85rem;
+    }
+
+    .stat span, .limit .kicker {
+      display: block;
+      color: var(--muted);
+      font-size: 0.78rem;
+    }
+
+    .stat strong, .limit strong {
+      font-variant-numeric: tabular-nums;
+      font-size: 1.25rem;
+      letter-spacing: -0.03em;
+    }
+
+    .limits {
+      display: grid;
+      gap: 0.7rem;
+    }
+
+    .limit-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.75rem;
+      align-items: baseline;
+      margin-bottom: 0.45rem;
+    }
+
+    .meter {
+      height: 0.45rem;
+      background: var(--line);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .meter > i {
+      display: block;
+      height: 100%;
+      width: 0;
+      background: var(--accent);
+    }
+
+    .limit.warn { background: var(--warn-soft); }
+    .limit.warn .meter > i { background: var(--warn); }
+    .limit.over { background: var(--danger-soft); }
+    .limit.over .meter > i { background: var(--danger); }
+
+    .note {
+      margin: 1rem 0 0;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    code { font-family: var(--mono); font-size: 0.86em; }
+
+    @media (max-width: 36rem) {
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <a class="back" href="../index.html">← Back to all tools</a>
+      <a class="back" href="https://github.com/pan-groczek/pan-groczek.github.io">GitHub</a>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <h1>X Post Counter</h1>
+    <p class="lede">Paste a draft to count characters, words, and lines, and to see how it fits X’s 280-character post limit and 25,000-character long-post cap.</p>
+
+    <label for="draft">Post text</label>
+    <textarea id="draft" placeholder="Write or paste a post…" spellcheck="true"></textarea>
+
+    <div class="actions">
+      <button class="primary" type="button" id="copy">Copy text</button>
+      <button type="button" id="clear">Clear</button>
+    </div>
+
+    <div class="stats" aria-live="polite">
+      <div class="stat"><span>Characters</span><strong id="chars">0</strong></div>
+      <div class="stat"><span>Words</span><strong id="words">0</strong></div>
+      <div class="stat"><span>Lines</span><strong id="lines">0</strong></div>
+      <div class="stat"><span>X length</span><strong id="xlen">0</strong></div>
+    </div>
+
+    <div class="limits">
+      <section class="limit" id="standard">
+        <div class="limit-head">
+          <div>
+            <span class="kicker">Standard post</span>
+            <strong><span id="standard-used">0</span> / 280</strong>
+          </div>
+          <span id="standard-left">280 left</span>
+        </div>
+        <div class="meter" aria-hidden="true"><i id="standard-bar"></i></div>
+      </section>
+
+      <section class="limit" id="long">
+        <div class="limit-head">
+          <div>
+            <span class="kicker">Long post</span>
+            <strong><span id="long-used">0</span> / 25,000</strong>
+          </div>
+          <span id="long-left">25,000 left</span>
+        </div>
+        <div class="meter" aria-hidden="true"><i id="long-bar"></i></div>
+      </section>
+    </div>
+
+    <p class="note">X length uses weighted counting: most letters count as 1, many emoji and CJK characters count as 2, and each URL counts as 23. This is a close local estimate, not an official X validator.</p>
+  </main>
+
+  <footer>
+    <div class="wrap">Self-contained single-file tool. Copy this HTML to reuse the template.</div>
+  </footer>
+
+  <script>
+    const STANDARD_LIMIT = 280;
+    const LONG_LIMIT = 25000;
+    const URL_WEIGHT = 23;
+    const URL_RE = /https?:\/\/[^\s]+/gi;
+
+    const draftEl = document.getElementById("draft");
+    const copyBtn = document.getElementById("copy");
+    const clearBtn = document.getElementById("clear");
+
+    function graphemeCount(text) {
+      if (typeof Intl !== "undefined" && Intl.Segmenter) {
+        return [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text)].length;
+      }
+      return Array.from(text).length;
+    }
+
+    function codePointWeight(codePoint) {
+      if (
+        (codePoint >= 0 && codePoint <= 4351) ||
+        (codePoint >= 8192 && codePoint <= 8205) ||
+        (codePoint >= 8208 && codePoint <= 8223) ||
+        (codePoint >= 8242 && codePoint <= 8247)
+      ) {
+        return 1;
+      }
+      return 2;
+    }
+
+    function weightedLength(text) {
+      const urls = text.match(URL_RE) || [];
+      const withoutUrls = text.replace(URL_RE, "");
+      let weight = urls.length * URL_WEIGHT;
+      for (const char of withoutUrls) {
+        weight += codePointWeight(char.codePointAt(0));
+      }
+      return weight;
+    }
+
+    function wordCount(text) {
+      const trimmed = text.trim();
+      return trimmed ? trimmed.split(/\s+/).length : 0;
+    }
+
+    function lineCount(text) {
+      return text.length ? text.split(/\n/).length : 0;
+    }
+
+    function setLimit(sectionId, usedId, leftId, barId, used, limit) {
+      const section = document.getElementById(sectionId);
+      const remaining = limit - used;
+      document.getElementById(usedId).textContent = used.toLocaleString();
+      document.getElementById(leftId).textContent = remaining >= 0
+        ? `${remaining.toLocaleString()} left`
+        : `${Math.abs(remaining).toLocaleString()} over`;
+      document.getElementById(barId).style.width = `${Math.min(100, (used / limit) * 100)}%`;
+      section.classList.toggle("over", used > limit);
+      section.classList.toggle("warn", used <= limit && used / limit >= 0.9);
+    }
+
+    function update() {
+      const text = draftEl.value;
+      const xLength = weightedLength(text);
+      document.getElementById("chars").textContent = graphemeCount(text).toLocaleString();
+      document.getElementById("words").textContent = wordCount(text).toLocaleString();
+      document.getElementById("lines").textContent = lineCount(text).toLocaleString();
+      document.getElementById("xlen").textContent = xLength.toLocaleString();
+      setLimit("standard", "standard-used", "standard-left", "standard-bar", xLength, STANDARD_LIMIT);
+      setLimit("long", "long-used", "long-left", "long-bar", xLength, LONG_LIMIT);
+    }
+
+    async function copyText() {
+      const text = draftEl.value;
+      try {
+        await navigator.clipboard.writeText(text);
+        copyBtn.textContent = "Copied";
+      } catch {
+        draftEl.select();
+        document.execCommand("copy");
+        copyBtn.textContent = "Copied";
+      }
+      setTimeout(() => { copyBtn.textContent = "Copy text"; }, 1200);
+    }
+
+    draftEl.addEventListener("input", update);
+    copyBtn.addEventListener("click", copyText);
+    clearBtn.addEventListener("click", () => {
+      draftEl.value = "";
+      update();
+      draftEl.focus();
+    });
+
+    update();
+  </script>
+</body>
+</html>

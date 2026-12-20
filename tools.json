@@ -1,0 +1,8 @@
+[
+  {
+    "title": "X Post Counter",
+    "description": "Count characters, words, and lines, and check X/Twitter post length against the 280-character limit and the 25,000-character long-post cap.",
+    "file": "tools/x-post-counter.html",
+    "tags": ["text", "counter", "x"]
+  }
+]
